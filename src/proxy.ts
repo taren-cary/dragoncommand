@@ -60,6 +60,9 @@ export async function proxy(request: NextRequest) {
     return redirect;
   };
 
+  // API routes answer for themselves (401 JSON, not a login redirect).
+  if (pathname.startsWith("/api/")) return response;
+
   if (!claims) {
     return isPublic && !isMfaPage ? response : redirectTo("/login");
   }

@@ -86,6 +86,17 @@
   --dc-starlight: #e8e6f0;
   --dc-dust: #8b87a3;
 
+  /* Planet colors for worlds (decorative; text never sits on them) */
+  --dc-planet-ember: #ff6a1a;
+  --dc-planet-gold: #f5b942;
+  --dc-planet-plasma: #3de0ff;
+  --dc-planet-violet: #a78bfa;
+  --dc-planet-jade: #34d399;
+  --dc-planet-rose: #fb7185;
+  --dc-planet-sky: #60a5fa;
+  --dc-planet-sand: #e0b884;
+  --dc-planet-dust: #8b87a3;
+
   --background: var(--dc-void);
   --foreground: var(--dc-starlight);
   --card: var(--dc-nebula);

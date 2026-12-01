@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Sigil } from "@/components/brand/sigil";
 import { NAV_ITEMS } from "./nav-items";
+import { Plus } from "lucide-react";
+import { useQuickAdd } from "@/components/quick-add/quick-add";
 
 function useIsActive() {
   const pathname = usePathname();
@@ -55,6 +57,7 @@ export function SideNav() {
         <Sigil size={36} className="rounded-lg" />
         <span className="font-heading text-sm text-starlight">Dragon Command</span>
       </Link>
+      <SideQuickAdd />
       <ul className="flex flex-col gap-1">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(href);
@@ -78,5 +81,21 @@ export function SideNav() {
         })}
       </ul>
     </nav>
+  );
+}
+
+function SideQuickAdd() {
+  const { open } = useQuickAdd();
+  return (
+    <button
+      type="button"
+      onClick={() => open()}
+      className="flex min-h-tap items-center justify-between gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
+    >
+      <span className="flex items-center gap-2">
+        <Plus className="size-4" aria-hidden /> Add task
+      </span>
+      <kbd className="font-mono text-[10px] opacity-70">Ctrl K</kbd>
+    </button>
   );
 }
