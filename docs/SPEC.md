@@ -6,6 +6,8 @@ Dec 1, 2026 · @Taren
 
 Dragon Command (working name) is one app for every obligation, project and routine in Taren's life. It decides what comes next, warns him before anything slips, and hands legwork to AI agents. It succeeds when nothing falls through the cracks and he spends less time working out what to do.
 
+**In one line: a 24/7 personal secretary for his empire.** It sees every mission, task, routine and shift, tells him what to do in every waking hour and how to do it, hands off whatever AI agents can do, and comes to him instead of waiting to be checked. Section 5a describes the Secretary.
+
 **The problem it solves.** Life is split across many unrelated domains: ventures, the bartending job, the car, the home search, money, health and food. No one can hold all of that in their head. Notion only stores things. It doesn't push reminders, plan a day or act on anything.
 
 **Design principles**
@@ -18,6 +20,7 @@ Dragon Command (working name) is one app for every obligation, project and routi
 6. **Built around his real week.** Bartending shifts, late nights, irregular tip income and energy levels shape the plan.
 7. **Forgiving, not punishing.** Like Materialize, missed days lower a stability score instead of resetting it to zero. Overdue work gets a quick sorting pass, not a red wall of shame.
 8. **His data stays his.** Everything lives in one database and can be exported.
+9. **A secretary, not a list.** The app doesn't just rank tasks. It plans his whole waking day around shifts and energy, says how to do each thing, re-plans when life happens, and checks in at the moments that matter.
 
 **New in this spec (beyond our first conversation)**
 
@@ -44,7 +47,7 @@ Everything hangs off **Worlds**. A world holds Missions, a Mission holds Tasks, 
 | World | A life domain, shown as a planet | Name, tier (Core / Active / Maintenance / Dormant), color, weekly hours budget, neglect threshold (days) |
 | Mission | A project or ongoing responsibility | Status (Idea / In Progress / Ongoing / Paused / Done / Killed), objective, definition of done, next action, target date, kill criteria |
 | Task | One concrete action | Due date, scheduled block, duration estimate, energy (high/low), context (phone, laptop, errand, home, bar), priority, consequence if missed, agent-eligible flag |
-| Routine | Something that repeats | Fixed schedule or "X days after last done", mileage-based option, stability score |
+| Routine | Something that repeats | Fixed schedule, "X days after last done", "X times a week" (planned days, bonus/make-up days, days off), mileage-based option, stability score |
 | Waiting-on | Something someone else owes Taren | Person, what was promised, follow-up date |
 | Event | A calendar item (synced with Google Calendar) | Time, location, linked task or mission |
 | Shift | A bartending shift | Fixed weekly pattern, one-off swaps or extra shifts, recovery buffer after |
@@ -81,7 +84,9 @@ The Bridge is home base. On the phone, the app is mostly the Bridge, the Inbox a
 
 | Screen | Purpose | What's on it |
 | --- | --- | --- |
-| Bridge (Today) | Answer "what now?" | Now card (single next action + why), today's timeline (events, shift, time blocks), must-dos, overdue sorting pass, approvals waiting, bills due in the next 7 days, "I have 20 minutes" button |
+| Bridge (Today) | Answer "what now?" | Now card (current block, what to do, why, and how), today's live timeline (events, shift, time blocks), must-dos, this week's habit targets, overdue sorting pass, approvals waiting, bills due in the next 7 days, "I have 20 minutes" button |
+| Secretary | Talk to it | Chat with the Secretary (same conversation as Telegram): ask "what now?", change the plan in plain words, get a game plan for any task, dispatch work |
+| All tasks | Find anything | Every open task, searchable, grouped by due date, with filters by world and mission |
 | Star Map | See every world at once | Planets sized by tier and colored by health, orbit rings for active missions, neglected worlds dimmed |
 | World | Everything in one domain | Mission board by status, tasks, routines, notes, assets, documents, people, world metrics |
 | Mission | Drive one project | Objective, next action, task list, brainstorm doc, milestones, agent runs, decision log |
@@ -148,6 +153,48 @@ The engine turns a pile of tasks into a realistic day that fits around his shift
 
 **Weekly plan.** On Sunday he picks up to 3 Big Moves per core world and sets that week's time budgets. Big Moves are what the daily planner protects first.
 
+## 5a. The Secretary
+
+The Secretary is the layer that turns everything above into a personal assistant that runs his day. The planning engine (section 5) is its toolkit; the Secretary decides, explains and follows up. Its job description: **know everything, say what to do in every waking hour, say how to do it, hand off what agents can do, and come to Taren instead of waiting to be checked.**
+
+**What it sees**
+
+- Missions, tasks, routines and weekly habit targets (with how the week is going)
+- Shifts, Google Calendar events, wake time and the sleep window
+- Deadlines, bills, expiring documents, waiting-ons
+- Energy and context: after a late close, before a shift, at home, out on errands
+- Agent runs in flight and drafts waiting for approval
+- History: what he actually does, when, and how long things really take
+
+**What it does**
+
+1. **Plans every waking hour.** A live timeline from wake to sleep: shift and events locked first, then Big Moves, then routines (gym in an open slot, a make-up when the week is short), then batched errands and small tasks, with real buffers for travel, meals and rest. It never schedules before wake time after a late close, and it protects sleep.
+2. **Re-plans when life happens.** A task done early, skipped or running long, a new capture, a calendar change or a shift swap reshuffles the rest of the day. Each re-plan comes with one short sentence: "Moved the car call to tomorrow; gym fits before your shift."
+3. **Always answers "what now?"** The Now card shows the current block, what's next, and why. When the day has a gap, it offers the best thing that fits (the "I have 20 minutes" logic).
+4. **Says how, not just what.** Any task can open a **game plan**: the first physical step, the steps after it, what to bring, who to contact (with the number or link), a time estimate, and ready-to-send drafts for messages or emails. Game plans are generated on demand, kept with the task, and editable.
+5. **Comes to him at the moments that matter.** Check-ins at transitions, not random pings:
+   - **Wake-up:** the day's plan, top 3, anything urgent
+   - **Pre-shift (about 60 minutes before):** what to finish, what to bring, what can wait
+   - **After close:** a 2-minute shutdown, and tomorrow's plan built for a late start
+   - **Open window:** an unplanned gap of 30+ minutes gets a suggestion
+   - **Drift:** if the current block is ignored for about 20 minutes, a single "still on this, or switch?"
+   
+   All of these follow quiet hours, the daily cap and bundling (section 6). There's a one-tap "leave me alone for N hours."
+6. **Takes orders in plain words.** On Telegram or in the app: "what should I do now?", "I'm wiped, give me something easy", "picked up a shift Thursday 6pm", "move everything after 4 to tomorrow", "how do I renew my registration?" Changes to his own plan and tasks apply right away with an undo. Anything that leaves the app follows the agent permission tiers (section 8).
+7. **Delegates.** Every new task gets a quick check: can an agent do it, or prep it? If so, the Secretary offers to dispatch it, picks the backend (Claude, the Grok Bot team, or Claude Code), tracks the run, and puts the result in front of Taren for approval. Agent output feeds back into the plan ("draft ready, review it on your break").
+8. **Learns.** It compares estimates with actual time, notices when habits really happen (gym tends to happen around 2–4 PM), and adjusts future plans. What it has learned is stored as plain-language preferences he can see, edit or delete.
+
+**Guardrails**
+
+- **It suggests and explains; Taren decides.** Every plan and recommendation comes with a reason in plain words.
+- **Act-tier actions always wait for approval:** sending, booking, buying, paying, posting, submitting. This applies to every backend, including the Grok Bot team.
+- **AI is never in the critical path.** If the AI is down, the rules-based planner (section 5), the priority score and all reminders keep working. The Secretary layers judgment on top.
+- **Respectful by default:** it never nags in a loop, gives one nudge per drift, and backs off after a "not now."
+- **Costs are capped:** Secretary calls count toward the monthly AI budget, with cheaper models for routine re-plans and the strongest model for planning the day and game plans.
+- **Logged:** every plan, re-plan, check-in and conversation turn is stored, so "why did it tell me that?" always has an answer.
+
+**Agent backends.** The Secretary talks to one agent adapter (section 8). Claude is the default. The **Grok Bot team** (SpaceXAI's always-on agents that sign into apps and websites) plugs in as a worker for jobs that need hands on real websites, once there's a way to send it jobs and get results back (API, webhook or a relay). Dragon Command stays the system of record: it holds the plan, the approvals and the history; outside agents do assigned jobs.
+
 ## 6. Alerts and nudges
 
 Alerts are few, actionable and escalate only when it matters. Every notification has buttons (Done, Snooze 1h, Tomorrow, Open), so most can be handled without opening the app.
@@ -213,7 +260,7 @@ Each module is a world with extra built-in structure, so common life chores run 
 
 **Body (health)**
 
-- Gym as a routine with a stability score, scheduled into open slots around shifts.
+- Gym as a "times a week" routine (built in Phase 1: 4–6 a week, planned Mon–Thu, Fri/Sat as make-ups or bonuses, Sunday off, 2 PM reminder) with a weekly stability score. From Phase 2 the Secretary places it in an open slot around shifts, and only suggests Friday when there's time before the shift.
 - A simple workout log, or import from Apple Health through a Shortcut.
 - A sleep window protected after late shifts.
 - Recurring checkups (dentist, physical, eye exam) as routines.
@@ -402,7 +449,7 @@ This is a Postgres (Supabase) schema for one user, built so a second user could 
 | missions | Projects and responsibilities | world\_id, title, status, objective, done\_definition, next\_task\_id, target\_date, kill\_criteria |
 | tasks | Actions | world\_id, mission\_id, title, notes, status, due\_at, scheduled\_start, duration\_min, energy, context, priority, miss\_cost, is\_critical, agent\_eligible, routine\_id, location |
 | task\_links | Dependencies | task\_id, blocks\_task\_id |
-| routines | Recurring rules | world\_id, title, rule (RRULE or interval\_days or interval\_miles), anchor (fixed or after\_completion), stability\_score, last\_done\_at |
+| routines | Recurring rules | world\_id, title, rule (RRULE, interval\_days, interval\_miles or weekly\_target), anchor (fixed or after\_completion), weekly\_min, weekly\_max, main\_days, bonus\_days, remind\_time, stability\_score, last\_done\_at |
 | checklist\_items | Sub-steps | task\_id, text, done |
 | inbox\_items | Raw captures | source (text, voice, photo, email, share, telegram), raw\_content, file\_url, parsed\_json, status |
 | events | Calendar cache | google\_event\_id, title, start\_at, end\_at, location, task\_id, mission\_id |
@@ -428,6 +475,12 @@ This is a Postgres (Supabase) schema for one user, built so a second user could 
 | wins | Ledger of Victories | world\_id, text, date |
 | world\_scores | Daily Dominion snapshot | world\_id, date, score, components\_json |
 | settings | Preferences | wake\_time, briefing\_time, timezone, game\_layer\_on, caps |
+| day\_plans | The Secretary's plan for a day | date, version, built\_at, reason (what triggered it), summary |
+| plan\_blocks | Time blocks in a plan | day\_plan\_id, start\_at, end\_at, kind (task, routine, shift, event, buffer, break, open), task\_id, event\_id, note, status (planned, done, skipped, moved) |
+| game\_plans | "How to do it" for a task | task\_id, steps\_json, bring, contacts\_json, drafts\_json, estimate\_min, model, generated\_at |
+| secretary\_messages | Conversation with the Secretary (app and Telegram) | channel, role (taren or secretary), text, actions\_json (what it changed), undo\_of |
+| secretary\_memory | What it has learned, in plain words | topic, fact, source, confidence, last\_used\_at |
+| check\_ins | Proactive check-ins | kind (wake, pre\_shift, after\_close, open\_window, drift), fired\_at, response, plan\_id |
 
 **Conventions:** times are stored in UTC and shown in the America/New\_York timezone. Recurrence uses RRULE strings. All AI outputs keep their raw text, so they can be checked later.
 
@@ -443,15 +496,20 @@ Ship in six phases. **Rule: don't start the next phase until the current one has
    - [ ] Completing a recurring bill creates the next one automatically
    - [ ] A reminder arrives on the phone at the set time, with working Done and Snooze buttons
    - [ ] Every Notion task and project page has been moved over
-3. **Phase 2: Time (weeks 2–3).** Two-way Google Calendar sync, shifts, the daily plan generator, capacity warnings, end-of-day rollover, focus mode, the weekly review wizard, voice and photo capture.
+3. **Phase 2: Time + the Secretary (weeks 2–4).** Shifts, two-way Google Calendar sync, the All tasks screen, and the Secretary (section 5a): a live plan for every waking hour that re-plans itself, the Now card driven by the plan, game plans on any task, check-ins at transitions, and talking to it on Telegram and in the app. Plus capacity warnings, end-of-day rollover, focus mode, the weekly review wizard, voice and photo capture. **Moved up from Phase 4:** the agent adapter, the approval queue and three safe agents (Research brief, Message drafter, Mission breaker; Read and Draft tiers only), so the Secretary can delegate from the start.
    - [ ] The proposed day never overlaps a shift or puts tasks before wake time after a late close
+   - [ ] Every waking hour of a normal day is covered by the plan (blocks, buffers or open time), and marking a task done or skipped re-plans the rest of the day within a minute
+   - [ ] "What should I do now?" on Telegram gets a specific answer with a reason within 10 seconds
+   - [ ] Any task can show a game plan with a concrete first step
+   - [ ] Wake, pre-shift and after-close check-ins arrive on time and respect quiet hours
+   - [ ] With the AI turned off, the rules-based plan and all reminders still work
    - [ ] An event moved in Google Calendar shows up in the app within 1 minute, and the reverse
    - [ ] A 2-minute voice dump becomes correctly sorted tasks at least 90% of the time
 4. **Phase 3: Life ops (weeks 3–4).** Treasury, Ride, Home Base, Vault with expiry alerts, Fuel, Pets, People and waiting-ons, the email-forward inbox, and Plaid bank sync.
    - [ ] A forwarded bill email becomes a bill with the right amount and due date
    - [ ] Every expiring document triggers alerts at 30 and 7 days
    - [ ] The car shows the next service due by date or mileage
-5. **Phase 4: Agents (weeks 5–6).** Dispatch button, Hangar, approval queue, Telegram approvals, the 12 starter agents, watchers, spending caps.
+5. **Phase 4: Agents (weeks 5–6).** The Hangar, Telegram approvals, the rest of the 12 starter agents, watchers, Act-tier actions behind approvals, the Grok Bot team as a backend (once it can take jobs from outside), and per-agent spending caps. The adapter, approval queue and first three agents arrive in Phase 2.
    - [ ] Meal planner output turns into a grocery list in one tap
    - [ ] No Act-tier action runs without approval (backed by a test)
    - [ ] Monthly AI spend is visible, and runs stop at the cap
@@ -509,3 +567,10 @@ Settled on Dec 1, 2026, and the spec above now reflects them.
 - **AI budget:** monthly cap for agent runs (a suggested start is $20–30) \*we can start at $20 but have a way that i can increase or decrease\*
 - **Materialize:** pull habit data from it, or rebuild routines inside Dragon Command? *Rebuild inside dragon command*
 - **Name:** keep Dragon Command, or pick something else? *and yes i like Dragon Command*
+
+Settled on Dec 9, 2026:
+
+- **The app is a secretary, not just a planner.** It should tell Taren what to do in every waking hour and how to do it, hand work to agents, and come to him 24/7. Section 5a was added, and Phase 2 now builds the Secretary.
+- **Agents start earlier.** The agent adapter, the approval queue and three Read/Draft agents move from Phase 4 into Phase 2.
+- **Grok Bot:** SpaceXAI's Grok Bot (always-on agents that sign into apps and websites) is planned as a worker behind the agent adapter, not as a replacement for Dragon Command. Dragon Command stays the system of record and the planner. *Open question: can Grok Bot take jobs and return results via API or webhook? If not, relay through Telegram or skip it until it can.*
+- **Weekly habit targets** ("X times a week" routines) were built during Phase 1 for the gym.
