@@ -38,13 +38,13 @@ export function esc(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/** Done / Snooze / Tomorrow buttons for a task. */
-export function taskButtons(taskId: string, openUrl: string): InlineButton[][] {
+/** Done / Snooze / Tomorrow buttons for a task ("Not today" for a weekly-target day). */
+export function taskButtons(taskId: string, openUrl: string, opts: { dayRole?: string | null } = {}): InlineButton[][] {
   return [
     [
       { text: "✅ Done", callback_data: `done:${taskId}` },
       { text: "⏰ Snooze 1h", callback_data: `snooze:${taskId}` },
-      { text: "➡️ Tomorrow", callback_data: `tmrw:${taskId}` },
+      { text: opts.dayRole ? "✖️ Not today" : "➡️ Tomorrow", callback_data: `tmrw:${taskId}` },
     ],
     [{ text: "Open", url: openUrl }],
   ];

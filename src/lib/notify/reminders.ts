@@ -7,6 +7,8 @@ import { APP_TZ, formatDue, startOfZonedDay } from "@/lib/time";
 import { gateAlert, parseQuietHours } from "./quiet";
 import { sendPushToUser } from "./push";
 import { esc, sendTelegram, taskButtons, telegramConfigured } from "./telegram";
+import { addDaysToKey, weekStartKey, zonedToday } from "@/lib/routines/weekly";
+import { countDone } from "@/lib/routines/weekly-sync";
 
 type Settings = Pick<Tables<"settings">, "user_id" | "timezone" | "quiet_hours" | "push_daily_cap" | "telegram_chat_id">;
 type Outcome = { reminderId: string; result: string };
@@ -96,7 +98,9 @@ async function handleOne(
   const body =
     r.kind === "snooze"
       ? "Snoozed reminder"
-      : task.kind === "bill"
+      : task.day_role
+        ? await weeklyBody(db, task, now, tz)
+        : task.kind === "bill"
         ? `Bill due ${due ?? "soon"}`
         : due
           ? `Due ${due}`
@@ -153,7 +157,7 @@ async function handleOne(
         await sendTelegram(
           s!.telegram_chat_id!,
           `${task.is_critical ? "⚠️ " : "🔔 "}<b>${esc(task.title)}</b>\n${esc(body)}`,
-          taskButtons(task.id, url),
+          taskButtons(task.id, url, { dayRole: task.day_role }),
         );
       }
       await db.from("notifications").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", notificationId);
@@ -170,4 +174,17 @@ async function handleOne(
     .update({ status: delivered ? "sent" : "skipped", sent_at: delivered ? new Date().toISOString() : null })
     .eq("id", r.id);
   return notes.join(", ") || "no channel available";
+}
+
+/** "Planned for today · 2 of 4 this week" / "Make-up day: 3 of 4 so far". */
+async function weeklyBody(db: AdminClient, task: Tables<"tasks">, now: Date, tz: string) {
+  if (!task.routine_id) return "Today";
+  const { data: routine } = await db.from("routines").select("*").eq("id", task.routine_id).maybeSingle();
+  if (!routine) return "Today";
+  const start = weekStartKey(zonedToday(now, tz).key);
+  const done = await countDone(db, routine.id, start, addDaysToKey(start, 7));
+  const min = routine.weekly_min ?? 1;
+  if (task.day_role === "makeup") return `Make-up day: ${done} of ${min} so far this week`;
+  if (task.day_role === "bonus") return `Bonus day: ${done} of ${min} done, go if you feel like it`;
+  return `Planned for today · ${done} of ${min} this week`;
 }

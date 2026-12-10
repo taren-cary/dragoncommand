@@ -18,8 +18,11 @@ import {
   dropTask,
   moveToTomorrow,
   reschedule,
+  skipDay,
   snoozeTask,
+  updateWeeklyRoutine,
   type Task,
+  type WeeklyTarget,
 } from "@/lib/tasks/actions";
 import type { ParsedCapture } from "@/lib/parser/quick-add";
 
@@ -41,6 +44,7 @@ export const keys = {
   notes: (scope: string) => ["notes", scope] as const,
   settings: ["settings"] as const,
   flagged: ["missions", "flagged"] as const,
+  week: (start: string) => ["tasks", "week", start] as const,
 };
 
 const db = () => getSupabaseBrowserClient();
@@ -216,8 +220,18 @@ export function useSnoozeTask() {
 export function useTomorrowTask() {
   return useTaskListMutation(
     (task: Task) => moveToTomorrow(db(), task),
-    (tasks) => tasks,
-    { success: () => "Moved to tomorrow" },
+    // A weekly-target day can't move; it closes as "not today".
+    (tasks, task) => (task.day_role ? tasks.filter((t) => t.id !== task.id) : tasks),
+    { success: (task) => (task.day_role ? "Not today. Noted." : "Moved to tomorrow") },
+  );
+}
+
+/** Weekly-target day: "skipped" = rest day, "missed" = not today. */
+export function useSkipDay() {
+  return useTaskListMutation(
+    ({ task, status }: { task: Task; status: "skipped" | "missed" }) => skipDay(db(), task, status),
+    (tasks, { task }) => tasks.filter((t) => t.id !== task.id),
+    { success: ({ status }) => (status === "skipped" ? "Rest day logged" : "Not today. Noted.") },
   );
 }
 
@@ -374,6 +388,37 @@ export function useArchiveRoutine() {
       unwrap(await db().from("routines").update({ archived_at: new Date().toISOString() }).eq("id", id).select("id")),
     onSuccess: () => toast.success("Routine stopped"),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.routines }),
+  });
+}
+
+/** Every weekly-target day this week (any status), for the progress strip. */
+export function useWeekInstances(weekStart: string | null) {
+  return useQuery({
+    queryKey: keys.week(weekStart ?? ""),
+    enabled: Boolean(weekStart),
+    queryFn: async () =>
+      unwrap(
+        await db()
+          .from("tasks")
+          .select("id, routine_id, occurs_on, status, day_role")
+          .not("day_role", "is", null)
+          .gte("occurs_on", weekStart!)
+          .is("archived_at", null),
+      ),
+  });
+}
+
+export function useUpdateWeeklyRoutine() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title, weekly }: { id: string; title?: string; weekly: WeeklyTarget }) =>
+      updateWeeklyRoutine(db(), id, { title, weekly }),
+    onSuccess: () => toast.success("Routine updated"),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Couldn't update routine"),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: keys.routines });
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+    },
   });
 }
 

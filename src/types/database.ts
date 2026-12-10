@@ -452,12 +452,16 @@ export type Database = {
         Row: {
           anchor: string
           archived_at: string | null
+          bonus_days: number[]
           created_at: string
           id: string
           interval_days: number | null
           interval_miles: number | null
           last_done_at: string | null
+          last_scored_week: string | null
+          main_days: number[] | null
           next_due_at: string | null
+          remind_time: string | null
           rrule: string | null
           rule_type: string
           stability_score: number
@@ -465,17 +469,23 @@ export type Database = {
           title: string
           updated_at: string
           user_id: string
+          weekly_max: number | null
+          weekly_min: number | null
           world_id: string | null
         }
         Insert: {
           anchor?: string
           archived_at?: string | null
+          bonus_days?: number[]
           created_at?: string
           id?: string
           interval_days?: number | null
           interval_miles?: number | null
           last_done_at?: string | null
+          last_scored_week?: string | null
+          main_days?: number[] | null
           next_due_at?: string | null
+          remind_time?: string | null
           rrule?: string | null
           rule_type: string
           stability_score?: number
@@ -483,17 +493,23 @@ export type Database = {
           title: string
           updated_at?: string
           user_id?: string
+          weekly_max?: number | null
+          weekly_min?: number | null
           world_id?: string | null
         }
         Update: {
           anchor?: string
           archived_at?: string | null
+          bonus_days?: number[]
           created_at?: string
           id?: string
           interval_days?: number | null
           interval_miles?: number | null
           last_done_at?: string | null
+          last_scored_week?: string | null
+          main_days?: number[] | null
           next_due_at?: string | null
+          remind_time?: string | null
           rrule?: string | null
           rule_type?: string
           stability_score?: number
@@ -501,6 +517,8 @@ export type Database = {
           title?: string
           updated_at?: string
           user_id?: string
+          weekly_max?: number | null
+          weekly_min?: number | null
           world_id?: string | null
         }
         Relationships: [
@@ -625,6 +643,7 @@ export type Database = {
           completed_at: string | null
           context: string | null
           created_at: string
+          day_role: string | null
           due_all_day: boolean
           due_at: string | null
           duration_min: number | null
@@ -637,6 +656,7 @@ export type Database = {
           mission_id: string | null
           notes: string | null
           notion_id: string | null
+          occurs_on: string | null
           priority: string
           routine_id: string | null
           scheduled_start: string | null
@@ -654,6 +674,7 @@ export type Database = {
           completed_at?: string | null
           context?: string | null
           created_at?: string
+          day_role?: string | null
           due_all_day?: boolean
           due_at?: string | null
           duration_min?: number | null
@@ -666,6 +687,7 @@ export type Database = {
           mission_id?: string | null
           notes?: string | null
           notion_id?: string | null
+          occurs_on?: string | null
           priority?: string
           routine_id?: string | null
           scheduled_start?: string | null
@@ -683,6 +705,7 @@ export type Database = {
           completed_at?: string | null
           context?: string | null
           created_at?: string
+          day_role?: string | null
           due_all_day?: boolean
           due_at?: string | null
           duration_min?: number | null
@@ -695,6 +718,7 @@ export type Database = {
           mission_id?: string | null
           notes?: string | null
           notion_id?: string | null
+          occurs_on?: string | null
           priority?: string
           routine_id?: string | null
           scheduled_start?: string | null

@@ -9,6 +9,7 @@ import type { Database, Tables } from "@/types/database";
 import { firstDue, nextDue, type RoutineRule } from "@/lib/recurrence";
 import { APP_TZ, addZonedDays, zonedParts, zonedTimeToUtc } from "@/lib/time";
 import type { ParsedCapture } from "@/lib/parser/quick-add";
+import { syncWeeklyRoutine } from "@/lib/routines/weekly-sync";
 
 type Client = SupabaseClient<Database>;
 export type Task = Tables<"tasks">;
@@ -55,8 +56,29 @@ export async function snoozeTask(db: Client, task: Pick<Task, "id" | "user_id">,
   return until;
 }
 
-/** Push to tomorrow, keeping the time of day (date-only stays date-only). */
-export async function moveToTomorrow(db: Client, task: Pick<Task, "id" | "due_at" | "due_all_day">, now = new Date(), tz = APP_TZ) {
+/**
+ * Close a weekly-target day without doing it. "skipped" = a rest day on purpose,
+ * "missed" = not today. Neither counts toward the week; bonus days then offer a make-up.
+ */
+export async function skipDay(db: Client, task: Pick<Task, "id">, status: "skipped" | "missed") {
+  const { error } = await db.from("tasks").update({ status }).eq("id", task.id).in("status", ["todo", "doing"]);
+  if (error) throw error;
+}
+
+/**
+ * Push to tomorrow, keeping the time of day (date-only stays date-only).
+ * A weekly-target day can't move (tomorrow has its own); it becomes "not today".
+ */
+export async function moveToTomorrow(
+  db: Client,
+  task: Pick<Task, "id" | "due_at" | "due_all_day"> & Partial<Pick<Task, "day_role">>,
+  now = new Date(),
+  tz = APP_TZ,
+) {
+  if (task.day_role) {
+    await skipDay(db, task, "missed");
+    return null;
+  }
   return reschedule(db, task.id, tomorrowFor(task, now, tz), task.due_at ? task.due_all_day : true);
 }
 
@@ -186,8 +208,19 @@ export async function createFromCapture(
   return data;
 }
 
+export type WeeklyTarget = {
+  min: number;
+  max: number;
+  mainDays: number[];
+  bonusDays: number[];
+  /** "14:00", or null for no reminder */
+  remindTime: string | null;
+};
+
 export type NewRoutine = {
   title: string;
+  /** Set for "X times a week" routines (rule.rule_type = "weekly_target"). */
+  weekly?: WeeklyTarget;
   worldId: string | null;
   missionId?: string | null;
   rule: RoutineRule;
@@ -200,6 +233,24 @@ export type NewRoutine = {
 
 /** Create a routine and its first task. */
 export async function createRoutine(db: Client, r: NewRoutine, now = new Date(), tz = APP_TZ) {
+  if (r.weekly) {
+    const { data: routine, error } = await db
+      .from("routines")
+      .insert({
+        world_id: r.worldId,
+        title: r.title,
+        rule_type: "weekly_target",
+        anchor: "fixed",
+        ...weeklyColumns(r.weekly),
+        template: { kind: r.kind ?? "task", miss_cost: "none", duration_min: r.durationMin ?? null },
+      })
+      .select("*")
+      .single();
+    if (error) throw error;
+    await syncWeeklyRoutine(db, routine, now, tz);
+    return routine;
+  }
+
   const allDay = r.time === null;
   const due = firstDue(r.rule, { from: now, hour: r.time?.hour ?? 9, minute: r.time?.minute ?? 0, allDay, tz });
   const { data: routine, error } = await db
@@ -229,5 +280,29 @@ export async function createRoutine(db: Client, r: NewRoutine, now = new Date(),
     due_all_day: due ? allDay : false,
   });
   if (tErr) throw tErr;
+  return routine;
+}
+
+export function weeklyColumns(w: WeeklyTarget) {
+  const min = Math.min(7, Math.max(1, Math.round(w.min)));
+  return {
+    weekly_min: min,
+    weekly_max: Math.min(7, Math.max(min, Math.round(w.max))),
+    main_days: [...new Set(w.mainDays)].sort((a, b) => a - b),
+    bonus_days: [...new Set(w.bonusDays)].filter((d) => !w.mainDays.includes(d)).sort((a, b) => a - b),
+    remind_time: w.remindTime,
+  };
+}
+
+/** Change a weekly-target routine. Takes effect from the next day planned (today's task stays). */
+export async function updateWeeklyRoutine(db: Client, id: string, patch: { title?: string; weekly: WeeklyTarget }, now = new Date(), tz = APP_TZ) {
+  const { data: routine, error } = await db
+    .from("routines")
+    .update({ ...(patch.title ? { title: patch.title } : {}), ...weeklyColumns(patch.weekly) })
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  await syncWeeklyRoutine(db, routine, now, tz);
   return routine;
 }

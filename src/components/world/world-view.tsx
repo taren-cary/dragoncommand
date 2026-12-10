@@ -32,6 +32,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { TaskRow } from "@/components/task/task-row";
 import { useQuickAdd } from "@/components/quick-add/quick-add";
 import { PLANET_TOKENS, WORLD_ICON_NAMES, WorldIcon } from "./world-badge";
+import { DEFAULT_WEEKLY, WeeklyRoutineEditor, WeeklyTargetFields } from "./weekly-target-fields";
 
 export const MISSION_STATUSES = [
   { value: "in_progress", label: "In progress" },
@@ -186,7 +187,15 @@ function MissionBoard({ world, missions }: { world: World; missions: Mission[] }
   );
 }
 
-type Preset = "daily" | "weekly" | "monthly" | "interval";
+/** "14:00:00" -> "2 PM", "09:30" -> "9:30 AM". */
+function clockLabel(t: string) {
+  const [h, m] = t.split(":").map(Number);
+  const suffix = h < 12 ? "AM" : "PM";
+  const hour = h % 12 || 12;
+  return m ? `${hour}:${String(m).padStart(2, "0")} ${suffix}` : `${hour} ${suffix}`;
+}
+
+type Preset = "daily" | "weekly" | "monthly" | "interval" | "times";
 
 function RoutinesSection({ world }: { world: World }) {
   const { data: routines } = useRoutines();
@@ -201,12 +210,27 @@ function RoutinesSection({ world }: { world: World }) {
   const [interval, setInterval] = useState(7);
   const [time, setTime] = useState("");
   const [isBill, setIsBill] = useState(world.slug === "treasury");
+  const [weeklyTarget, setWeeklyTarget] = useState(DEFAULT_WEEKLY);
+  const [editing, setEditing] = useState<string | null>(null);
 
   const list = (routines ?? []).filter((r) => r.world_id === world.id);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
+    if (preset === "times") {
+      if (!weeklyTarget.mainDays.length) return;
+      create.mutate({
+        title: title.trim(),
+        worldId: world.id,
+        rule: { rule_type: "weekly_target", anchor: "fixed" },
+        time: null,
+        weekly: weeklyTarget,
+      });
+      setTitle("");
+      setOpen(false);
+      return;
+    }
     const rule: RoutineRule =
       preset === "daily"
         ? { rule_type: "rrule", rrule: presets.daily(), anchor: "fixed" }
@@ -239,6 +263,14 @@ function RoutinesSection({ world }: { world: World }) {
       <ul className="flex flex-col gap-2">
         {list.map((r) => {
           const next = (tasks ?? []).find((t) => t.routine_id === r.id);
+          const weekly = r.rule_type === "weekly_target";
+          if (editing === r.id) {
+            return (
+              <li key={r.id}>
+                <WeeklyRoutineEditor routine={r} onDone={() => setEditing(null)} />
+              </li>
+            );
+          }
           return (
             <li key={r.id} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-3 py-2 text-sm">
               <span className="flex min-w-0 flex-col">
@@ -248,12 +280,21 @@ function RoutinesSection({ world }: { world: World }) {
                 </span>
                 <span className="text-xs text-dust">
                   {describeRule(r)}
-                  {next?.due_at ? ` · next ${formatDue(new Date(next.due_at), next.due_all_day)}` : ""}
+                  {weekly && r.remind_time ? ` · reminder ${clockLabel(r.remind_time)}` : ""}
+                  {!weekly && next?.due_at ? ` · next ${formatDue(new Date(next.due_at), next.due_all_day)}` : ""}
+                  {weekly && Number(r.stability_score) > 0 ? ` · stability ${Math.round(Number(r.stability_score))}` : ""}
                 </span>
               </span>
-              <Button variant="ghost" className="text-dust" onClick={() => stop.mutate(r.id)}>
-                Stop
-              </Button>
+              <span className="flex shrink-0">
+                {weekly && (
+                  <Button variant="ghost" className="text-dust" onClick={() => setEditing(r.id)}>
+                    Edit
+                  </Button>
+                )}
+                <Button variant="ghost" className="text-dust" onClick={() => stop.mutate(r.id)}>
+                  Stop
+                </Button>
+              </span>
             </li>
           );
         })}
@@ -264,6 +305,7 @@ function RoutinesSection({ world }: { world: World }) {
           <div className="grid grid-cols-2 gap-2">
             <NativeSelect aria-label="Repeats" value={preset} onChange={(e) => setPreset(e.target.value as Preset)}>
               <option value="monthly">Monthly on day…</option>
+              <option value="times">Times a week (flexible)</option>
               <option value="weekly">Weekly on…</option>
               <option value="daily">Every day</option>
               <option value="interval">Every N days after done</option>
@@ -291,6 +333,9 @@ function RoutinesSection({ world }: { world: World }) {
               <Input aria-label="Days" type="number" min={1} value={interval} onChange={(e) => setInterval(Number(e.target.value) || 1)} />
             )}
           </div>
+          {preset === "times" ? (
+            <WeeklyTargetFields value={weeklyTarget} onChange={setWeeklyTarget} />
+          ) : (
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1">
               <Label className="text-xs text-dust">Time (optional)</Label>
@@ -301,6 +346,7 @@ function RoutinesSection({ world }: { world: World }) {
               It&apos;s a bill
             </label>
           </div>
+          )}
           <Button type="submit" disabled={!title.trim() || create.isPending}>
             Add routine
           </Button>

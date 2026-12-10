@@ -7,9 +7,11 @@
  */
 import { RRule, rrulestr } from "rrule";
 import { APP_TZ, addZonedDays, fromFloating, toFloating, zonedParts, zonedTimeToUtc } from "@/lib/time";
+import { describeWeekly, type WeeklyRule } from "@/lib/routines/weekly";
 
-export type RoutineRule = {
-  rule_type: "rrule" | "interval_days" | "interval_miles" | string;
+export type RoutineRule = Partial<WeeklyRule> & {
+  /** weekly_target is planned day by day (lib/routines/weekly), not by nextDue. */
+  rule_type: "rrule" | "interval_days" | "interval_miles" | "weekly_target" | string;
   rrule?: string | null;
   interval_days?: number | null;
   anchor: "fixed" | "after_completion" | string;
@@ -129,6 +131,14 @@ export const presets = {
 
 /** Plain-English description, e.g. "every month on the 15th". */
 export function describeRule(rule: RoutineRule): string {
+  if (rule.rule_type === "weekly_target") {
+    return describeWeekly({
+      weekly_min: rule.weekly_min ?? null,
+      weekly_max: rule.weekly_max ?? null,
+      main_days: rule.main_days ?? null,
+      bonus_days: rule.bonus_days ?? null,
+    });
+  }
   if (rule.rule_type === "interval_days" && rule.interval_days) {
     const n = rule.interval_days;
     const every = n === 1 ? "every day" : `every ${n} days`;

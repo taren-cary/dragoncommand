@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { AlarmClock, CalendarDays, Check, Zap } from "lucide-react";
-import { useCompleteTask, useOpenTasks, useSnoozeTask, useTomorrowTask, useWorlds } from "@/lib/queries";
+import { AlarmClock, CalendarDays, Check, Moon, X, Zap } from "lucide-react";
+import { useCompleteTask, useOpenTasks, useSkipDay, useSnoozeTask, useTomorrowTask, useWorlds } from "@/lib/queries";
 import { formatDue } from "@/lib/time";
 import { useNow } from "@/lib/use-now";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,6 +23,7 @@ export function ActView() {
   const complete = useCompleteTask();
   const snooze = useSnoozeTask();
   const tomorrow = useTomorrowTask();
+  const skip = useSkipDay();
   const sheet = useTaskSheet();
 
   const task = tasks?.find((t) => t.id === taskId);
@@ -63,14 +64,28 @@ export function ActView() {
         <Button size="lg" className="h-14 text-base" onClick={() => { complete.mutate(task); after(); }}>
           <Check aria-hidden /> Done
         </Button>
-        <div className="grid grid-cols-2 gap-2">
-          <Button size="lg" variant="outline" onClick={() => { snooze.mutate(task); after(); }}>
-            <AlarmClock aria-hidden /> Snooze 1h
-          </Button>
-          <Button size="lg" variant="outline" onClick={() => { tomorrow.mutate(task); after(); }}>
-            <CalendarDays aria-hidden /> Tomorrow
-          </Button>
-        </div>
+        {task.day_role ? (
+          <div className="grid grid-cols-3 gap-2">
+            <Button size="lg" variant="outline" onClick={() => { snooze.mutate(task); after(); }}>
+              <AlarmClock aria-hidden /> 1h
+            </Button>
+            <Button size="lg" variant="outline" onClick={() => { skip.mutate({ task, status: "skipped" }); after(); }}>
+              <Moon aria-hidden /> Rest day
+            </Button>
+            <Button size="lg" variant="outline" onClick={() => { skip.mutate({ task, status: "missed" }); after(); }}>
+              <X aria-hidden /> Not today
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="lg" variant="outline" onClick={() => { snooze.mutate(task); after(); }}>
+              <AlarmClock aria-hidden /> Snooze 1h
+            </Button>
+            <Button size="lg" variant="outline" onClick={() => { tomorrow.mutate(task); after(); }}>
+              <CalendarDays aria-hidden /> Tomorrow
+            </Button>
+          </div>
+        )}
         <Button variant="ghost" onClick={() => sheet.open(task.id)}>
           Open details
         </Button>

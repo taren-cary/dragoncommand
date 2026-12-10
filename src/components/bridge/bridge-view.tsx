@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { AnimatePresence } from "framer-motion";
-import { AlarmClock, ArrowRight, CalendarDays, Check, Flag, Inbox, Receipt, Zap } from "lucide-react";
+import { AlarmClock, ArrowRight, CalendarDays, Check, Flag, Inbox, Receipt, X, Zap } from "lucide-react";
 import {
   useCompleteTask,
   useDropTask,
@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TaskRow } from "@/components/task/task-row";
 import { WorldDot } from "@/components/world/world-badge";
+import { WeeklyStrip } from "@/components/bridge/weekly-strip";
+import { zonedToday } from "@/lib/routines/weekly";
 
 export function BridgeView() {
   const now = useNow();
@@ -42,7 +44,9 @@ function BridgeViewInner({ now }: { now: Date }) {
   const worldById = useMemo(() => new Map((worlds ?? []).map((w) => [w.id, w])), [worlds]);
 
   const view = useMemo(() => {
-    const open = tasks ?? [];
+    // A weekly-target day that has passed expires on the hourly sweep; hide it until then.
+    const todayKey = zonedToday(now).key;
+    const open = (tasks ?? []).filter((t) => !(t.day_role && t.occurs_on && t.occurs_on < todayKey));
     const ranked = rankTasks(open, { now, worldOf: (t) => (t.world_id ? worldById.get(t.world_id) : null) });
     const reasonOf = new Map(ranked.map((r) => [r.task.id, r.score.reason]));
     const isOverdue = (t: Task) => {
@@ -56,7 +60,9 @@ function BridgeViewInner({ now }: { now: Date }) {
     const nowPick = ranked.find((r) => !snoozed(r.task));
     const overdue = open.filter(isOverdue).sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
     const quick = open.filter((t) => t.duration_min != null && t.duration_min <= 2 && t.id !== nowPick?.task.id);
-    const mustDo = open.filter((t) => (dueToday(t) || (t.is_critical && !isOverdue(t))) && t.id !== nowPick?.task.id);
+    const mustDo = open.filter(
+      (t) => (dueToday(t) || (t.is_critical && !isOverdue(t))) && t.day_role !== "bonus" && t.id !== nowPick?.task.id,
+    );
     const bills = open
       .filter((t) => t.kind === "bill" && t.due_at && !isOverdue(t) && zonedDayDiff(now, new Date(t.due_at)) <= 7)
       .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
@@ -100,6 +106,8 @@ function BridgeViewInner({ now }: { now: Date }) {
           <ArrowRight className="size-4" aria-hidden />
         </Link>
       )}
+
+      <WeeklyStrip now={now} />
 
       {view.overdue.length > 0 && <OverdueSort tasks={view.overdue} worldOf={worldOf} now={now} />}
 
@@ -196,7 +204,15 @@ function NowCard({ task, world, reason, now }: { task: Task; world: World | null
           <AlarmClock aria-hidden /> 1h
         </Button>
         <Button size="lg" variant="outline" disabled={temp} onClick={() => tomorrow.mutate(task)}>
-          <CalendarDays aria-hidden /> Tmrw
+          {task.day_role ? (
+            <>
+              <X aria-hidden /> Not today
+            </>
+          ) : (
+            <>
+              <CalendarDays aria-hidden /> Tmrw
+            </>
+          )}
         </Button>
       </div>
     </section>

@@ -3,9 +3,11 @@ import "server-only";
 import type { AdminClient } from "@/lib/supabase/admin";
 import { firstDue, type RoutineRule } from "@/lib/recurrence";
 import { APP_TZ } from "@/lib/time";
+import { syncWeeklyRoutine } from "@/lib/routines/weekly-sync";
 
 /**
- * Safety net (hourly): every active time-based routine should have exactly
+ * Hourly. Weekly-target routines get today's task (missed days expire).
+ * Safety net for the rest: every active time-based routine should have exactly
  * one open task. Creates the missing instance at the routine's next_due_at
  * (or the first upcoming occurrence if it never had one).
  */
@@ -14,11 +16,17 @@ export async function sweepRoutines(db: AdminClient, now = new Date()) {
     .from("routines")
     .select("*")
     .is("archived_at", null)
-    .in("rule_type", ["rrule", "interval_days"]);
+    .in("rule_type", ["rrule", "interval_days", "weekly_target"]);
   if (error) throw error;
 
   const created: string[] = [];
   for (const r of routines ?? []) {
+    if (r.rule_type === "weekly_target") {
+      const res = await syncWeeklyRoutine(db, r, now);
+      if (res.created) created.push(r.id);
+      continue;
+    }
+
     const { count } = await db
       .from("tasks")
       .select("id", { count: "exact", head: true })

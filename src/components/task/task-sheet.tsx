@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlarmClock, Ban, CalendarDays, Check, Repeat } from "lucide-react";
+import { AlarmClock, Ban, CalendarDays, Check, Moon, Repeat, X } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import {
   useMissions,
   useOpenTasks,
   useRoutines,
+  useSkipDay,
   useSnoozeTask,
   useTomorrowTask,
   useUpdateTask,
@@ -63,6 +64,7 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const snooze = useSnoozeTask();
   const tomorrow = useTomorrowTask();
   const drop = useDropTask();
+  const skip = useSkipDay();
   const stopRoutine = useArchiveRoutine();
 
   const [title, setTitle] = useState(task.title);
@@ -90,6 +92,17 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
         />
       </SheetHeader>
 
+      {task.day_role && (
+        <p className="-mt-3 text-sm text-dust">
+          {task.day_role === "main"
+            ? "Planned for today."
+            : task.day_role === "makeup"
+              ? "Make-up day: you're short of your weekly target."
+              : "Bonus day: you're on target, so this one is extra."}{" "}
+          Rest day and Not today both just close out today. No pile-up.
+        </p>
+      )}
+
       <div className="grid grid-cols-2 gap-2">
         <Button size="lg" onClick={() => act(() => complete.mutate(task))}>
           <Check aria-hidden /> Done
@@ -97,12 +110,25 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
         <Button size="lg" variant="outline" onClick={() => act(() => snooze.mutate(task))}>
           <AlarmClock aria-hidden /> Snooze 1h
         </Button>
-        <Button size="lg" variant="outline" onClick={() => act(() => tomorrow.mutate(task))}>
-          <CalendarDays aria-hidden /> Tomorrow
-        </Button>
-        <Button size="lg" variant="ghost" className="text-siege" onClick={() => act(() => drop.mutate(task))}>
-          <Ban aria-hidden /> Drop
-        </Button>
+        {task.day_role ? (
+          <>
+            <Button size="lg" variant="outline" onClick={() => act(() => skip.mutate({ task, status: "skipped" }))}>
+              <Moon aria-hidden /> Rest day
+            </Button>
+            <Button size="lg" variant="ghost" className="text-dust" onClick={() => act(() => skip.mutate({ task, status: "missed" }))}>
+              <X aria-hidden /> Not today
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button size="lg" variant="outline" onClick={() => act(() => tomorrow.mutate(task))}>
+              <CalendarDays aria-hidden /> Tomorrow
+            </Button>
+            <Button size="lg" variant="ghost" className="text-siege" onClick={() => act(() => drop.mutate(task))}>
+              <Ban aria-hidden /> Drop
+            </Button>
+          </>
+        )}
       </div>
 
       <div className="grid gap-4">
