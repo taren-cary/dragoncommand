@@ -160,6 +160,34 @@ export function formatDue(due: Date, allDay: boolean, now = new Date(), tz = APP
   return `${md}${time}`;
 }
 
+export type DuePreset = "today" | "tonight" | "tomorrow" | "weekend" | "next_week";
+
+/**
+ * Quick due choices, in the zone. Date-only ones are all-day (end of that day).
+ * tonight = 8 PM today; weekend = coming Saturday (next week's if today is Saturday);
+ * next_week = next Monday.
+ */
+export function duePreset(preset: DuePreset, now: Date, tz = APP_TZ): { at: Date; allDay: boolean } {
+  const p = zonedParts(now, tz);
+  const day = (offset: number) => {
+    const d = new Date(Date.UTC(p.year, p.month - 1, p.day + offset));
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+  };
+  const allDay = (offset: number) => ({ at: zonedTimeToUtc({ ...day(offset), hour: 23, minute: 59 }, tz), allDay: true });
+  switch (preset) {
+    case "today":
+      return allDay(0);
+    case "tonight":
+      return { at: zonedTimeToUtc({ ...day(0), hour: 20, minute: 0 }, tz), allDay: false };
+    case "tomorrow":
+      return allDay(1);
+    case "weekend":
+      return allDay((6 - p.weekday + 7) % 7 || 7);
+    case "next_week":
+      return allDay(((1 - p.weekday + 7) % 7) || 7);
+  }
+}
+
 /** Value for <input type="datetime-local"> / "date" in the zone. */
 export function toLocalInputValue(date: Date, withTime: boolean, tz = APP_TZ): string {
   const p = zonedParts(date, tz);

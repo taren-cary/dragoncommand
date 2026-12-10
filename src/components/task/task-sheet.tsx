@@ -21,7 +21,7 @@ import {
   useWorlds,
   type Task,
 } from "@/lib/queries";
-import { fromLocalInputValue, toLocalInputValue } from "@/lib/time";
+import { DueField } from "@/components/task/due-field";
 import { describeRule } from "@/lib/recurrence";
 import type { TablesUpdate } from "@/types/database";
 
@@ -75,8 +75,6 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
     fn();
     onClose();
   };
-
-  const dueValue = task.due_at ? toLocalInputValue(new Date(task.due_at), !task.due_all_day) : "";
 
   return (
     <div className="flex flex-col gap-5 px-4 pb-2 md:px-6">
@@ -135,34 +133,8 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
           </Field>
         )}
 
-        <Field label={task.due_all_day || !task.due_at ? "Due date" : "Due"}>
-          <div className="flex gap-2">
-            <Input
-              type={task.due_all_day || !task.due_at ? "date" : "datetime-local"}
-              value={dueValue}
-              onChange={(e) => {
-                const parsed = e.target.value ? fromLocalInputValue(e.target.value) : null;
-                save({ due_at: parsed?.at.toISOString() ?? null, due_all_day: parsed?.allDay ?? false, snoozed_until: null });
-              }}
-            />
-            {task.due_at && (
-              <Button
-                variant="outline"
-                className="shrink-0"
-                onClick={() => {
-                  const d = new Date(task.due_at!);
-                  if (task.due_all_day) {
-                    const v = toLocalInputValue(d, false) + "T09:00";
-                    save({ due_at: fromLocalInputValue(v)!.at.toISOString(), due_all_day: false });
-                  } else {
-                    save({ due_at: fromLocalInputValue(toLocalInputValue(d, false))!.at.toISOString(), due_all_day: true });
-                  }
-                }}
-              >
-                {task.due_all_day ? "Add time" : "No time"}
-              </Button>
-            )}
-          </div>
+        <Field label="Due">
+          <DueField value={{ due_at: task.due_at, due_all_day: task.due_all_day }} onChange={save} />
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
